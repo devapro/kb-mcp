@@ -30,12 +30,14 @@ git clone <this repo> kb-mcp && cd kb-mcp
 cp .env.example .env
 openssl rand -hex 32          # paste the output into KB_TOKEN in .env
 $EDITOR .env                  # set KB_DATA_DIR (host folder for the Markdown files), PUID/PGID
+( . ./.env && mkdir -p "$KB_DATA_DIR" )   # create the data folder yourself, as your user
 docker compose up -d --build
 curl http://localhost:8765/health      # {"status":"ok"}
 ```
 
 - `KB_DATA_DIR` and `KB_TOKEN` are required; Compose refuses to start without them (the container binds `0.0.0.0`, so a token is mandatory).
 - The data folder is bind-mounted at `/data`; the index lives in the named volume `kb-index` (`/index`), never inside your data folder.
+- Create the data folder yourself before the first `docker compose up`. If it is missing, Docker creates it owned by root, the container user (`PUID:PGID`) cannot write to it, reads work but every write tool fails with `IO_ERROR`. For a path you can't create as your user (e.g. under `/srv`): `sudo mkdir -p <path> && sudo chown $(id -u):$(id -g) <path>`.
 - The container runs as `PUID:PGID` (default `1000:1000`) so files belong to your host user.
 - Compose passes `KB_TOKEN`, `KB_SAVE_MODE`, `KB_ALLOWED_HOSTS`, `KB_RESCAN_INTERVAL` and `KB_LOG_LEVEL` explicitly (no `env_file`), so the host path in `KB_DATA_DIR` never overrides the in-container `/data`. `KB_PORT` in `.env` is the published host port; the container always listens on 8765.
 - The container uses Docker's default `bridge` network (`network_mode: bridge`); Compose creates no project network, so it starts even when Docker's address pools are exhausted. To run a reverse-proxy container next to it on a shared network, replace `network_mode` with `networks`.
@@ -338,6 +340,7 @@ Keyword search with proper Russian morphology, which plain FTS5 tokenizers get w
 | **421** `host_not_allowed` | The `Host` the client used is not in `KB_ALLOWED_HOSTS`; add it and restart |
 | **403** `origin_not_allowed` | A request carried an `Origin` header that is not allowed; add its host to `KB_ALLOWED_HOSTS` |
 | Startup: `KB_TOKEN is required` | Non-loopback `KB_HOST` without a token |
+| Startup: `data dir not writable` / tool error `IO_ERROR` (`Permission denied`) | The server user (`PUID:PGID`) cannot write `KB_DATA_DIR`; a folder Docker created itself is owned by root. Fix: `sudo chown -R PUID:PGID <KB_DATA_DIR>`. For `IO_ERROR` at runtime no restart is needed; after a startup failure run `docker compose up -d` |
 | Tools not visible in the agent | Restart the agent after `install-client.sh`; check the URL ends at `/mcp` |
 | Hand edit not found by search | Wait for the 2 s watcher debounce or the rescan; check the file is under `projects/<slug>/<type folder>/` and the frontmatter is valid YAML (see `kb_context` housekeeping and the logs) |
 

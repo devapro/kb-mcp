@@ -55,6 +55,20 @@ def _serve(args: argparse.Namespace) -> int:
     if settings is None:
         return 2
     _setup_logging(settings.log_level)
+    from kb_mcp.fsutil import check_dir_writable
+
+    try:
+        check_dir_writable(settings.data_dir)
+    except OSError as e:
+        uid, gid = os.getuid(), os.getgid()
+        print(
+            f"kb-mcp: data dir not writable: {settings.data_dir} ({e.strerror or e}). "
+            f"The server runs as uid:gid {uid}:{gid}. Fix: chown -R {uid}:{gid} {settings.data_dir} "
+            f"(with Docker, set PUID/PGID in .env to the owner of that folder, or chown the folder to PUID:PGID; "
+            f"a folder Docker created itself is owned by root).",
+            file=sys.stderr,
+        )
+        return 2
     import uvicorn
 
     from kb_mcp.server import build_app

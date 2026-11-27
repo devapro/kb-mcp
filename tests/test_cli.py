@@ -9,6 +9,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from kb_mcp import __version__
 from kb_mcp.cli import main
 
@@ -71,3 +73,17 @@ def test_serve_flag_overrides_env_before_validation(tmp_path):
 def test_missing_data_dir(tmp_path):
     r = run(["serve"], tmp_path)
     assert r.returncode == 2 and "KB_DATA_DIR" in r.stderr
+
+
+@pytest.mark.skipif(os.name != "posix" or os.geteuid() == 0, reason="needs non-root POSIX permissions")
+def test_serve_unwritable_data_dir(tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    data.chmod(0o555)
+    try:
+        r = run(["serve"], tmp_path, KB_DATA_DIR=str(data), KB_INDEX_PATH=str(tmp_path / "idx" / "i.sqlite"))
+    finally:
+        data.chmod(0o755)
+    assert r.returncode == 2
+    assert "data dir not writable" in r.stderr and str(data) in r.stderr
+    assert f"{os.getuid()}:{os.getgid()}" in r.stderr and "chown" in r.stderr and "PUID" in r.stderr

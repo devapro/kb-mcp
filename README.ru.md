@@ -30,12 +30,14 @@ git clone <this repo> kb-mcp && cd kb-mcp
 cp .env.example .env
 openssl rand -hex 32          # вставьте вывод в KB_TOKEN в .env
 $EDITOR .env                  # задайте KB_DATA_DIR (папка на хосте для Markdown-файлов), PUID/PGID
+( . ./.env && mkdir -p "$KB_DATA_DIR" )   # создайте папку с данными сами, от своего пользователя
 docker compose up -d --build
 curl http://localhost:8765/health      # {"status":"ok"}
 ```
 
 - `KB_DATA_DIR` и `KB_TOKEN` обязательны; без них Compose не запустится (контейнер слушает `0.0.0.0`, поэтому токен обязателен).
 - Папка с данными монтируется (bind mount) в `/data`; индекс лежит в именованном томе `kb-index` (`/index`) и никогда не попадает в вашу папку с данными.
+- Создайте папку с данными сами до первого `docker compose up`. Если её нет, Docker создаёт её от имени root, пользователь контейнера (`PUID:PGID`) не может в неё писать: чтение работает, а все инструменты записи падают с `IO_ERROR`. Если путь нельзя создать от своего пользователя (например, в `/srv`): `sudo mkdir -p <путь> && sudo chown $(id -u):$(id -g) <путь>`.
 - Контейнер работает от `PUID:PGID` (по умолчанию `1000:1000`), так что файлы принадлежат вашему пользователю на хосте.
 - Compose явно передаёт `KB_TOKEN`, `KB_SAVE_MODE`, `KB_ALLOWED_HOSTS`, `KB_RESCAN_INTERVAL` и `KB_LOG_LEVEL` (без `env_file`), поэтому путь на хосте в `KB_DATA_DIR` никогда не подменяет `/data` внутри контейнера. `KB_PORT` в `.env` — это публикуемый порт хоста; внутри контейнер всегда слушает 8765.
 - Контейнер работает в стандартной сети Docker `bridge` (`network_mode: bridge`): Compose не создаёт отдельную сеть проекта, поэтому сервер запускается, даже если у Docker закончились пулы адресов. Чтобы поставить рядом контейнер с reverse proxy в общей сети, замените `network_mode` на `networks`.
@@ -338,6 +340,7 @@ monorepo-web:
 | **421** `host_not_allowed` | `Host`, который использовал клиент, отсутствует в `KB_ALLOWED_HOSTS`; добавьте его и перезапустите |
 | **403** `origin_not_allowed` | Запрос содержал недопустимый заголовок `Origin`; добавьте его хост в `KB_ALLOWED_HOSTS` |
 | При старте: `KB_TOKEN is required` | `KB_HOST` не loopback, а токен не задан |
+| При старте: `data dir not writable` / ошибка инструмента `IO_ERROR` (`Permission denied`) | Пользователь сервера (`PUID:PGID`) не может писать в `KB_DATA_DIR`; папка, которую создал сам Docker, принадлежит root. Исправление: `sudo chown -R PUID:PGID <KB_DATA_DIR>`. Для `IO_ERROR` во время работы перезапуск не нужен; после сбоя при старте выполните `docker compose up -d` |
 | Инструменты не видны в агенте | Перезапустите агента после `install-client.sh`; проверьте, что URL заканчивается на `/mcp` |
 | Ручная правка не находится поиском | Подождите debounce watcher'а (2 с) или рескан; убедитесь, что файл лежит в `projects/<slug>/<type folder>/`, а frontmatter — корректный YAML (см. housekeeping в `kb_context` и логи) |
 

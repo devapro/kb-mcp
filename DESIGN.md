@@ -201,7 +201,7 @@ FTS5 table (`tokenize='unicode61 remove_diacritics 2'`) holds both original colu
 ## 10. MCP tools (13)
 
 All return structured JSON. Errors: `{code, message, hint}` with codes
-`PROJECT_UNKNOWN`, `NOT_FOUND`, `VERSION_CONFLICT`, `DUPLICATE`, `MISSING_HEADINGS`, `EDIT_MISMATCH`, `AMBIGUOUS_SECTION`, `VALIDATION`.
+`PROJECT_UNKNOWN`, `NOT_FOUND`, `VERSION_CONFLICT`, `DUPLICATE`, `MISSING_HEADINGS`, `EDIT_MISMATCH`, `AMBIGUOUS_SECTION`, `VALIDATION`, `IO_ERROR` (the server cannot read/write its data dir: an `OSError`, message is `strerror: path`), `INTERNAL` (unexpected server exception, `Type: msg`; details only in the server log). At startup `kb-mcp serve` also checks that the data dir is writable (creates and removes a temp file) and exits with code 2 and a message naming the path and uid:gid if not.
 Every write result includes `size: {before, after, delta}` (body characters) so an agent notices accidental wipes.
 
 | Tool | Signature → result |

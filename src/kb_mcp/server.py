@@ -27,7 +27,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from kb_mcp import __version__, guide, watcher
 from kb_mcp.config import Settings
 from kb_mcp.core import KB
-from kb_mcp.errors import VALIDATION, KBError
+from kb_mcp.errors import INTERNAL, IO_ERROR, VALIDATION, KBError
 
 log = logging.getLogger("kb_mcp.server")
 
@@ -52,11 +52,16 @@ def _dump(items: list[BaseModel] | None) -> list[dict] | None:
     return None if items is None else [i.model_dump(exclude_none=True) for i in items]
 
 
+def _error_result(err: KBError) -> CallToolResult:
+    text = json.dumps(err.to_dict(), ensure_ascii=False)
+    return CallToolResult(content=[TextContent(type="text", text=text)], is_error=True)
+
+
 def _tool_errors(fn):
     """Turn KBError into an `isError` result whose text is exactly the JSON `{code, message, hint, ...}`.
 
     Returning the CallToolResult (instead of raising ToolError) keeps the SDK from prefixing the text with
-    "Error executing tool <name>: ", so agents get clean JSON. Anything unexpected is logged and re-raised.
+    "Error executing tool <name>: ", so agents get clean JSON. OSError becomes `IO_ERROR` and any other exception `INTERNAL` (both logged with a traceback).
     """
 
     @functools.wraps(fn)
@@ -64,13 +69,27 @@ def _tool_errors(fn):
         try:
             return fn(*args, **kwargs)
         except KBError as err:
-            text = json.dumps(err.to_dict(), ensure_ascii=False)
-            return CallToolResult(content=[TextContent(type="text", text=text)], is_error=True)
+            return _error_result(err)
         except ToolError:
             raise
-        except Exception:
+        except OSError as exc:
+            log.exception("I/O error in %s", fn.__name__)
+            reason = exc.strerror or type(exc).__name__
+            where = f": {exc.filename}" if exc.filename else ""
+            err = KBError(
+                IO_ERROR,
+                f"{reason}{where}",
+                hint=(
+                    "The server cannot read or write its data dir. Check ownership and permissions of "
+                    "KB_DATA_DIR on the server host; with Docker it must be owned by PUID:PGID (a folder "
+                    "Docker created itself is owned by root). No restart is needed after fixing it."
+                ),
+            )
+            return _error_result(err)
+        except Exception as exc:
             log.exception("unexpected error in %s", fn.__name__)
-            raise
+            err = KBError(INTERNAL, f"{type(exc).__name__}: {exc}", hint="Server bug; see the server log.")
+            return _error_result(err)
 
     return wrapper
 

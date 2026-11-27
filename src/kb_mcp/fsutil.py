@@ -50,3 +50,15 @@ def atomic_write(path: Path, data: str | bytes) -> None:
         pass
     finally:
         os.close(dir_fd)
+
+
+def check_dir_writable(path: Path) -> None:
+    """Create `path` if missing, then create and remove a temp file in it. Raises OSError if that fails.
+
+    `os.access` is unreliable on bind mounts and ACLs, so this really writes.
+    """
+    path = Path(path)
+    path.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".kb-write-check-", dir=path)
+    os.close(fd)
+    os.unlink(tmp)

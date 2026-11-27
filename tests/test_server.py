@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import socket
 import threading
 import time
@@ -296,3 +297,32 @@ async def test_validation_errors_are_json(srv):
             body = json.loads(r.content[0].text)
             assert body["code"] == "VALIDATION" and body["message"] and body["hint"]
             assert "kb_get" in body["hint"] and "id" in body["message"]
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="permission checks do not apply to root")
+async def test_io_error_is_json(srv):
+    data = srv.settings.data_dir
+    async with mcp_client(srv) as c:
+        data.chmod(0o555)
+        try:
+            r = await c.call_tool("kb_create", {
+                "project": "global", "type": "note", "title": "Io failure probe",
+                "summary": "Probe note used to trigger a write failure.", "body": "Some body text here.",
+            })
+        finally:
+            data.chmod(0o755)
+    body = err(r)
+    assert body["code"] == "IO_ERROR"
+    assert "Permission denied" in body["message"] and str(data) in body["message"]
+    assert "KB_DATA_DIR" in body["hint"] and "PUID:PGID" in body["hint"]
+
+
+async def test_unexpected_exception_is_internal(srv, monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("kaboom")
+
+    monkeypatch.setattr(srv.kb, "get", boom)
+    async with mcp_client(srv) as c:
+        r = await c.call_tool("kb_get", {"id": "x"})
+    body = err(r)
+    assert body == {"code": "INTERNAL", "message": "RuntimeError: kaboom", "hint": "Server bug; see the server log."}
