@@ -1,0 +1,41 @@
+# Reusable pieces, keyed by name. Placeholders in other guide files: {read_trigger} {save_trigger} {save_action} {reminder}
+read_trigger: >-
+  Call kb_context before non-trivial work (planning, debugging, a new feature) and whenever the user
+  refers to past work ("as we decided", "continue the plan").
+save_trigger: >-
+  Save at checkpoints: plan approved; user chose between options (decision); root cause found (result);
+  task finished with a result worth keeping (result or knowledge).
+save_action:
+  offer: >-
+    Offer first, in this exact format, then wait: 💾 Save decision "JWT over sessions" → billing-api? (y/n)
+  auto: >-
+    Save, then announce: 💾 Saved decision "…" (id …) — say "undo" to delete (undo = kb_delete with the
+    version from the save result). Never save silently.
+reminder:
+  offer: >-
+    💾 Checkpoint (offer mode): at plan approved / option chosen / root cause found / task done, ask:
+    💾 Save <type> "<title>" → <project>? (y/n)
+  auto: >-
+    💾 Checkpoint (auto mode): at plan approved / option chosen / root cause found / task done, save, then say:
+    💾 Saved <type> "<title>" (id <id>) — say "undo" to delete
+# Mode blocks for the skill's "Save" section.
+save_modes:
+  offer: |-
+    Active mode: **offer**. Do not write until the user says yes. Ask in exactly this format and wait:
+
+    `💾 Save decision "JWT over sessions" → billing-api? (y/n)`
+  auto: |-
+    Active mode: **auto**. Save at the checkpoint, then announce in exactly this format:
+
+    `💾 Saved decision "JWT over sessions" (id 01JDXK…) — say "undo" to delete`
+
+    If the user says "undo", call `kb_delete(id, expected_version)` with the version from the save result.
+  static: |-
+    The server runs in one of two modes. The active mode is stated in the reminder line at the end of
+    every kb_context and kb_search result; follow that line.
+
+    - **offer** (default): do not write until the user says yes. Ask in exactly this format and wait:
+      `💾 Save decision "JWT over sessions" → billing-api? (y/n)`
+    - **auto**: save at the checkpoint, then announce in exactly this format:
+      `💾 Saved decision "JWT over sessions" (id 01JDXK…) — say "undo" to delete`
+      On "undo", call `kb_delete(id, expected_version)` with the version from the save result.

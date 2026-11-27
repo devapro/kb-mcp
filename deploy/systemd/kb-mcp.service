@@ -1,0 +1,25 @@
+# kb-mcp — systemd USER unit (Linux).
+#
+# Install:
+#   uv tool install /path/to/kb-mcp            # puts the binary in ~/.local/bin/kb-mcp
+#   mkdir -p ~/.config/systemd/user ~/.config/kb-mcp
+#   cp deploy/systemd/kb-mcp.service ~/.config/systemd/user/
+#   $EDITOR ~/.config/kb-mcp/.env              # at least KB_DATA_DIR=/path/to/notes
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now kb-mcp
+#   loginctl enable-linger "$USER"             # keep it running when you are logged out
+#
+# Configuration: the app reads ~/.config/kb-mcp/.env itself (plus KB_* environment
+# variables); no EnvironmentFile is needed here. Logs: journalctl --user -u kb-mcp -f
+[Unit]
+Description=kb-mcp knowledge base (MCP server)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/kb-mcp serve
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

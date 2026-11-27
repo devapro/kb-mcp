@@ -1,0 +1,131 @@
+# Per-tool description and per-parameter text. Placeholders: {read_trigger} {save_trigger} {save_action}
+kb_resolve_project:
+  description: >-
+    Find which kb project the current repo or directory belongs to. Call it once per session, before any other
+    kb tool, passing git_remote, dir and subpath. Result status is matched, unknown or ambiguous. On unknown or
+    ambiguous, ASK the user whether to link this location to an existing project (kb_project_update with
+    add_match) or create one (kb_project_create); never guess a project.
+  params:
+    git_remote: "Output of `git remote get-url origin`, as is. Omit if the repo has no remote."
+    dir: "Output of `git rev-parse --show-toplevel`; outside git, the current working directory."
+    subpath: "Current directory relative to the git toplevel (monorepos). Omit at the repo root."
+    project: "Project slug, only if the user named it explicitly. Wins over git_remote and dir."
+    extra: "Extra key/value matchers to try, e.g. {\"jira\": \"BILL\"}. Rarely needed."
+kb_projects:
+  description: >-
+    List all projects with description, doc counts per type and matchers. Use it to find an existing project to
+    link to after kb_resolve_project returned unknown, or to see where to search. Takes no arguments.
+  params: {}
+kb_project_create:
+  description: >-
+    Register a new project. Use only after kb_resolve_project returned unknown and the user agreed to create it
+    (suggested_slug is a good default). Pass git_remote, dir and subpath so this location resolves next time.
+  params:
+    slug: "Short lowercase name, e.g. billing-api. Letters, digits and dashes. 'global' is reserved."
+    description: "One line: what the project is."
+    git_remote: "Output of `git remote get-url origin`. Omit if none."
+    dir: "Output of `git rev-parse --show-toplevel`, or the cwd outside git."
+    subpath: "Current directory relative to the git toplevel (monorepos). Omit at the repo root."
+    meta: "Free-form key/value object stored with the project, e.g. {\"jira\": \"BILL\"}."
+kb_project_update:
+  description: >-
+    Change a project: link another repo or directory to it (add_match), unlink one (remove_match), edit the
+    description or meta, or rename it (rename_to). Use after kb_resolve_project returned unknown or ambiguous
+    and the user chose an existing project: add_match with the observed git_remote or dir.
+  params:
+    slug: "Slug of the existing project to change."
+    description: "New one-line description."
+    add_match: "Matcher object to add, e.g. {\"git_remote\": \"github.com/acme/billing-api\"} or {\"dir\": \"/home/me/billing\"}; add \"subpath\" for a monorepo."
+    remove_match: "Matcher object to remove; same shape as add_match."
+    meta: "Key/value object merged into the project meta."
+    rename_to: "New slug. Moves the folder; doc ids stay valid."
+kb_context:
+  description: >-
+    Briefing for one project: pinned docs, active plans, recent docs, top tags, housekeeping. {read_trigger} Call
+    it once per task, then use kb_search or kb_get for detail. {save_trigger} {save_action} The result ends with a
+    checkpoint reminder line stating the active save mode.
+  params:
+    project: "Project slug from kb_resolve_project (the `project` field when status is matched)."
+kb_search:
+  description: >-
+    Full-text search over saved docs, Russian and English. Use it after kb_context, when the user refers to past
+    work, and before creating a doc or re-solving a problem. {read_trigger} Try 2-3 rephrasings, including the
+    other language (RU/EN), then scope="all". Open a hit with kb_get. {save_trigger} {save_action}
+  params:
+    query: "Plain words (a quoted phrase is kept together). Try synonyms, the other language, partial words."
+    project: "Project slug. Omit to search all projects."
+    scope: "'project+global' (default), 'project' (only this project), 'global' (cross-project knowledge), or 'all' (every project; use when nothing is found)."
+    type: "Filter: plan, decision, result, note or knowledge."
+    status: "Filter: draft, active, done, superseded or archived."
+    tags: "Filter: list of tags, e.g. [\"auth\"]."
+    limit: "Max hits, default 10, at most 50."
+kb_list:
+  description: >-
+    List docs by filters without a query: for example all active plans or all decisions of a project. Sorted
+    newest first by default. deleted=true lists the trash (find a doc to kb_restore).
+  params:
+    project: "Project slug. Omit for all projects."
+    scope: "'project+global' (default), 'project', 'global' or 'all'."
+    type: "Filter: plan, decision, result, note or knowledge."
+    status: "Filter: draft, active, done, superseded or archived."
+    tags: "Filter: list of tags."
+    deleted: "true lists trashed docs instead of live ones."
+    sort: "'updated' (default), 'created' or 'title'."
+    limit: "Page size, default 20, at most 100."
+    offset: "Items to skip, for paging."
+kb_get:
+  description: >-
+    Read one doc by id: meta, body, version and path. Use it to read a search hit in full, and before every
+    kb_update (the version you need is here). With line_numbers=true body lines are numbered for inserts by
+    after_line.
+  params:
+    id: "Doc id (ULID) from kb_context, kb_search or kb_list."
+    line_numbers: "true prefixes each body line with its 1-based number; these are the numbers kb_update after_line uses."
+kb_create:
+  description: >-
+    Save a new doc: plan, decision, result, note or knowledge. {save_trigger} {save_action} Search first with
+    kb_search; if a doc on the topic exists, kb_update it or supersede it. summary is required (1-2 sentences:
+    what and outcome). plan, decision and result bodies need their template headings (kb_guide returns them;
+    MISSING_HEADINGS includes the template). On DUPLICATE: update a match, or set links supersedes, or confirm_new.
+  params:
+    project: "Project slug, or 'global' for cross-project knowledge."
+    type: "plan, decision, result, note or knowledge."
+    title: "Short specific title, e.g. 'JWT over sessions'."
+    summary: "REQUIRED. 1-2 sentences: what this is and the outcome. Shown in kb_context and search."
+    body: "Markdown. plan, decision and result need the template headings (kb_guide section=type); note and knowledge are free-form."
+    tags: "List of short tags, e.g. [\"auth\", \"jwt\"]."
+    status: "draft, active (default), done, superseded or archived."
+    links: "Object of id lists: {\"supersedes\": [id]} when this replaces a doc (the old one becomes superseded); {\"related\": [id]}."
+    pinned: "true = always listed in kb_context. Use sparingly."
+    source: "Optional {agent, branch}, e.g. {\"agent\": \"claude-code\", \"branch\": \"feat/jwt\"}."
+    confirm_new: "true to create despite a DUPLICATE match, when the doc is genuinely different."
+kb_update:
+  description: >-
+    Edit a doc in place: exact-match edits, inserts (after_heading, after_line or at end) and a meta patch. Use
+    it for small progress (plan progress goes under the Progress heading) and corrections; for a significant
+    revision create a new doc with links supersedes. expected_version must come from the latest kb_get,
+    kb_create or kb_update result; on VERSION_CONFLICT re-read and re-apply. No full replace. Check size.delta.
+  params:
+    id: "Doc id."
+    expected_version: "Version string from the latest kb_get, kb_create or kb_update result for this doc."
+    edits: "List of {old, new, expected_replacements=1}. old must occur exactly that many times in the body, else EDIT_MISMATCH."
+    inserts: "List of {text, after_heading | after_line | at}. after_heading: 'Progress' or a path 'Phases::Phase 2' (appends to that section; created if missing). after_line: number from kb_get(line_numbers=true), 0 = top. at: 'end'."
+    meta: "Frontmatter patch: status, tags, pinned, links, summary, title. type or project moves the doc."
+kb_delete:
+  description: >-
+    Soft-delete a doc (moved to the trash, never purged). Use it to undo a save the user rejected ("undo"), or
+    when asked. expected_version comes from the save result or kb_get. kb_restore brings it back.
+  params:
+    id: "Doc id."
+    expected_version: "Version from the save result or the latest kb_get."
+kb_restore:
+  description: >-
+    Bring a trashed doc back to its original place. Find it with kb_list deleted=true.
+  params:
+    id: "Doc id of the trashed doc."
+kb_guide:
+  description: >-
+    Return the full kb usage guide (when to read, when to save, writing rules, errors), or one template with
+    section="plan", "decision" or "result". Use it when unsure how to structure a doc or what a checkpoint is.
+  params:
+    section: "Omit for the whole guide. Or: plan, decision, result (templates), or a guide section such as triggers, projects, read, save, write, errors, templates."

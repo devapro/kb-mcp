@@ -1,0 +1,28 @@
+services:
+  kb-mcp:
+    build: .
+    image: kb-mcp:local
+    user: "${PUID:-1000}:${PGID:-1000}"
+    restart: unless-stopped
+    ports:
+      - "${KB_PORT:-8765}:8765"
+    volumes:
+      - ${KB_DATA_DIR:?set KB_DATA_DIR in .env}:/data
+      - kb-index:/index
+    # Env is passed explicitly (no env_file): KB_DATA_DIR in .env is a HOST path
+    # and must not override the in-container /data.
+    environment:
+      KB_TOKEN: ${KB_TOKEN:?set KB_TOKEN in .env (the container binds 0.0.0.0, a token is mandatory)}
+      KB_SAVE_MODE: ${KB_SAVE_MODE:-offer}
+      KB_ALLOWED_HOSTS: ${KB_ALLOWED_HOSTS:-localhost,127.0.0.1,::1,*.ts.net}
+      KB_RESCAN_INTERVAL: ${KB_RESCAN_INTERVAL:-60}
+      KB_LOG_LEVEL: ${KB_LOG_LEVEL:-info}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8765/health', timeout=3).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+volumes:
+  kb-index:

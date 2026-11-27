@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  kb-mcp — launchd agent (macOS).
+
+  Install (replace the USERNAME placeholder with your login name):
+    uv tool install /path/to/kb-mcp
+    mkdir -p ~/.config/kb-mcp ~/Library/LaunchAgents ~/Library/Logs
+    $EDITOR ~/.config/kb-mcp/.env        # at least KB_DATA_DIR=/path/to/notes
+    sed "s/USERNAME/$(id -un)/g" deploy/launchd/com.kb-mcp.plist > ~/Library/LaunchAgents/com.kb-mcp.plist
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.kb-mcp.plist
+
+  Stop / remove:
+    launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.kb-mcp.plist
+
+  Configuration: the app reads ~/.config/kb-mcp/.env itself.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.kb-mcp</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/USERNAME/.local/bin/kb-mcp</string>
+    <string>serve</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>/Users/USERNAME/Library/Logs/kb-mcp.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/USERNAME/Library/Logs/kb-mcp.err.log</string>
+</dict>
+</plist>
