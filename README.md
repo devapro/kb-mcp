@@ -38,6 +38,7 @@ curl http://localhost:8765/health      # {"status":"ok"}
 - The data folder is bind-mounted at `/data`; the index lives in the named volume `kb-index` (`/index`), never inside your data folder.
 - The container runs as `PUID:PGID` (default `1000:1000`) so files belong to your host user.
 - Compose passes `KB_TOKEN`, `KB_SAVE_MODE`, `KB_ALLOWED_HOSTS`, `KB_RESCAN_INTERVAL` and `KB_LOG_LEVEL` explicitly (no `env_file`), so the host path in `KB_DATA_DIR` never overrides the in-container `/data`. `KB_PORT` in `.env` is the published host port; the container always listens on 8765.
+- The container uses Docker's default `bridge` network (`network_mode: bridge`); Compose creates no project network, so it starts even when Docker's address pools are exhausted. To run a reverse-proxy container next to it on a shared network, replace `network_mode` with `networks`.
 - Logs: `docker compose logs -f`. Upgrade: `git pull && docker compose up -d --build`.
 
 Next: [connect your agents](#connecting-agents). Read [Security](#security) before exposing the port beyond localhost.

@@ -4,6 +4,9 @@ services:
     image: kb-mcp:local
     user: "${PUID:-1000}:${PGID:-1000}"
     restart: unless-stopped
+    # Single container: use Docker's default bridge instead of creating a project network,
+    # so it starts even when the daemon's address pools are exhausted.
+    network_mode: bridge
     ports:
       - "${KB_PORT:-8765}:8765"
     volumes:
