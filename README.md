@@ -330,6 +330,7 @@ Keyword search with proper Russian morphology, which plain FTS5 tokenizers get w
 - **Backup:** copy the data folder (preserve file modification times, e.g. `rsync -a`, `cp -a`). That is all there is; the index is not needed. Backups may contain sensitive data.
 - **Upgrade:** Docker `git pull && docker compose up -d --build`; native `uv tool install --reinstall .` and restart.
 - **Token rotation:** change `KB_TOKEN`, restart the server, re-run `install-client.sh` on each machine.
+- **Self-test:** from a repo checkout, `KB_MCP_TOKEN=<token> uv run python scripts/selftest.py http://HOST:8765` checks save, search (EN/RU), duplicates, supersedes, version conflicts and delete end to end (exit code 0 = all passed). It creates test notes in `global` tagged `kb-selftest` and moves them to the trash afterwards, where they stay.
 
 ## Troubleshooting
 

@@ -42,6 +42,7 @@ rm -rf $T
 Elsewhere:
 - `skill/kb/`: **GENERATED** by `kb-mcp build-skill`. Never edit by hand.
 - `scripts/install-client.sh`: registers the server and skill in Claude Code, Codex CLI, Cursor, Gemini CLI.
+- `scripts/selftest.py`: end-to-end check of a running server over MCP (creates notes in `global`, then trashes them); `tests/test_selftest.py` runs it against an in-process server, so keep its check count in sync.
 - `deploy/systemd/`, `deploy/launchd/`: autostart units for native runs. `Dockerfile`, `docker-compose.yml`, `.env.example`: container run.
 - `tests/`: pytest; `conftest.py` has the `kb` fixture (temp data dir and index).
 
